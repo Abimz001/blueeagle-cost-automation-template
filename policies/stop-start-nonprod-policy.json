@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StopAndStartTaggedNonProdInstances",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeTags",
+        "ec2:StopInstances",
+        "ec2:StartInstances",
+        "rds:DescribeDBInstances",
+        "rds:ListTagsForResource",
+        "rds:StopDBInstance",
+        "rds:StartDBInstance"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": ["eu-west-2"] }
+      }
+    },
+    {
+      "Sid": "NotifyAndLog",
+      "Effect": "Allow",
+      "Action": ["sns:Publish"],
+      "Resource": "arn:aws:sns:*:*:blueeagle-cost-alerts"
+    },
+    {
+      "Sid": "WriteOwnLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:*:*:log-group:/aws/lambda/blueeagle-cost-stop-nonprod:*",
+        "arn:aws:logs:*:*:log-group:/aws/lambda/blueeagle-cost-start-nonprod:*"
+      ]
+    }
+  ]
+}

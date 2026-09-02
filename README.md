@@ -1,93 +1,124 @@
-# blueeagle-cost-automation-templates
+# blueeagle-cost-automation
 
+Reference material for the *Cost Discovery, Optimization & Event-Driven
+Auto-Remediation* sprint. This is a starting point that proves each
+mechanism out, not a finished deliverable. Every ARN, region, and
+threshold is a placeholder to review and adjust, not a production setting.
 
+## Getting this into GitLab
 
-## Getting started
+This repo is initialized locally (`git log` shows the commit history) but
+has not been pushed anywhere - push it to the `wandaprep` GitLab group:
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/wandaprep/blueeagle-cost-automation-templates.git
-git branch -M main
-git push -uf origin main
+```bash
+git remote add origin git@gitlab.com:wandaprep/blueeagle-cost-automation.git
+git push -u origin main
 ```
 
-## Integrate with your tools
+## Structure
 
-* [Set up project integrations](https://gitlab.com/wandaprep/blueeagle-cost-automation-templates/-/settings/integrations)
+```
+policies/   IAM policy JSON - least-privilege role for every Lambda function
+lambda/     Python source for every cleanup/scheduling/housekeeping function
+scripts/    The Phase 1 read-only inventory collector (run manually or via cron/CloudShell)
+```
 
-## Collaborate with your team
+## Mapping back to the sprint brief
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| Brief step | File(s) |
+|---|---|
+| Phase 1 - inventory collection script | `scripts/collect_cost_inventory.py`, `policies/cost-inventory-collector-policy.json` |
+| Phase 4 - `blueeagle-cost-cleanup-snapshots` | `lambda/cleanup_snapshots.py`, `policies/cleanup-snapshots-policy.json` |
+| Phase 4 - `blueeagle-cost-cleanup-amis` | `lambda/cleanup_amis.py`, `policies/cleanup-amis-policy.json` |
+| Phase 4 - `blueeagle-cost-cleanup-unattached-volumes` | `lambda/cleanup_unattached_volumes.py`, `policies/cleanup-unattached-volumes-policy.json` |
+| Phase 4 - `blueeagle-cost-release-unused-eips` | `lambda/release_unused_eips.py`, `policies/release-unused-eips-policy.json` |
+| Phase 4 - `blueeagle-cost-cleanup-transit-gateway` | `lambda/cleanup_transit_gateway.py`, `policies/cleanup-transit-gateway-policy.json` |
+| Phase 4 - `blueeagle-cost-cleanup-vpc-resources` | `lambda/cleanup_vpc_resources.py`, `policies/cleanup-vpc-resources-policy.json` |
+| Phase 4 - `blueeagle-cost-stop-nonprod` / `blueeagle-cost-start-nonprod` | `lambda/stop_nonprod.py`, `lambda/start_nonprod.py`, `lambda/nonprod_schedule_helper.py`, `policies/stop-start-nonprod-policy.json` |
+| Phase 4 - `blueeagle-cost-log-retention-enforcer` | `lambda/log_retention_enforcer.py`, `policies/log-retention-enforcer-policy.json` |
+| Phase 4 - `blueeagle-cost-idle-elb-alert` | `lambda/idle_elb_alert.py`, `policies/idle-elb-alert-policy.json` |
+| Every function's trust relationship | `policies/remediation-role-trust-policy.json` |
 
-## Test and Deploy
+## Detect &#8594; inventory &#8594; terminate
 
-Use the built-in continuous integration in GitLab.
+`cleanup_transit_gateway.py`, `cleanup_vpc_resources.py`, and
+`release_unused_eips.py` all follow the same three-step order, every run:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+1. **Detect** every relevant resource in the account
+2. **Inventory** the full result to `blueeagle-cost-inventory-<account-id>`
+   in S3 (under `transit-gateway/`, `vpc-resources/`, and `eips/`
+   respectively) - this write happens *before* anything is touched, so
+   there's always a record of exactly what existed the moment before a
+   deletion call ran
+3. **Terminate** only the subset that's actually safe to automate
 
-***
+What counts as "safe to automate" is deliberately narrow:
 
-# Editing this README
+| Resource | Auto-deleted? | Why |
+|---|---|---|
+| Unattached ENI | Yes | Not in use by anything; low blast radius |
+| VPC peering connection stuck in `pending-acceptance` | Yes | An abandoned handshake nobody ever accepted |
+| Active VPC peering connection | **No - alert only** | Might still be in use even if traffic looks low |
+| NAT Gateway | **No - alert only, ever** | Backs connectivity for a whole subnet; a wrong call here is an outage |
+| Orphaned Transit Gateway attachment (stale state) | Yes | Already dead, just needs cleaning up |
+| Transit Gateway itself | **No - alert only, ever** | Backbone routing infra for potentially many VPCs/accounts |
+| Unused Elastic IP | Yes | Not associated with anything; AWS bills for it regardless |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+`policies/cleanup-vpc-resources-policy.json` has no `ec2:DeleteNatGateway`
+action anywhere in it - that's not an oversight, it means the role
+physically cannot delete a NAT Gateway even if the code changed later.
 
-## Suggestions for a good README
+## The inventory script's output is the Cost Findings Register's raw material
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+`scripts/collect_cost_inventory.py` is read-only end to end - the only
+write call in the whole file is the final upload of its own JSON report to
+`blueeagle-cost-inventory-<account-id>` in S3, under a dated key
+(`inventory/YYYY-MM-DD/cost-inventory.json`). Run it once for your initial
+audit, then re-run it weekly - the register should track drift over time,
+not just capture a single moment. Turning this same logic into a scheduled
+Lambda (the same pattern as everything in `lambda/`) is a natural next step
+once Phase 4 exists, but it starts here as a script deliberately, so you
+can read its output before anything about it runs on a timer.
 
-## Name
-Choose a self-explaining name for your project.
+## The one rule that matters most
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+`lambda/nonprod_schedule_helper.py` hard-codes the dev/uat-only scope for
+the stop/start functions - `NONPROD_ENVIRONMENTS = {"dev", "uat"}` - and
+re-checks explicitly that a resource isn't tagged `Environment=prod` even
+after an already-scoped API filter. That redundancy is deliberate. If
+you're adapting this code, do not refactor that check away to make the
+function "simpler" - it's the single most important line in this repo.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Safety controls every function shares
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- **`DRY_RUN`** (default `true`) - every function logs what it would do
+  before it's ever allowed to actually do it. Flip to `false` only after
+  reviewing a dry-run report.
+- **`blueeagle-keep=true`** - every deletion/stop function checks for this
+  tag first and skips the resource if present.
+- **Notification, always** - every function publishes a run summary to
+  `blueeagle-cost-alerts` (SNS) whether it's in dry-run or live mode, and
+  every action is in the function's own CloudWatch Log group.
+- **Snapshot before delete** - `cleanup_unattached_volumes.py` takes a
+  safety snapshot before deleting a volume, specifically so a mistaken
+  deletion is recoverable.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Environment variables to set per function
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+| Variable | Used by | Purpose |
+|---|---|---|
+| `ALERT_TOPIC_ARN` | every function | the `blueeagle-cost-alerts` SNS topic |
+| `INVENTORY_BUCKET` | `release_unused_eips.py`, `cleanup_transit_gateway.py`, `cleanup_vpc_resources.py` | the `blueeagle-cost-inventory-<account-id>` bucket |
+| `DRY_RUN` | every function except the log retention enforcer | `"true"` or `"false"` |
+| `SNAPSHOT_MAX_AGE_DAYS` | `cleanup_snapshots.py` | age threshold in days |
+| `AMI_MAX_AGE_DAYS` | `cleanup_amis.py` | age threshold in days |
+| `VOLUME_MAX_AGE_DAYS` | `cleanup_unattached_volumes.py` | age threshold in days |
+| `PEERING_PENDING_MAX_AGE_DAYS` | `cleanup_vpc_resources.py` | how long a pending-acceptance peering can sit before it's treated as abandoned |
+| `NAT_GATEWAY_LOOKBACK_DAYS`, `NAT_GATEWAY_BYTES_THRESHOLD` | `cleanup_vpc_resources.py` | idle-NAT-Gateway alert sensitivity (alert only, never deletes) |
+| `DEFAULT_RETENTION_DAYS` | `log_retention_enforcer.py` | retention to apply where none is set |
+| `LOOKBACK_DAYS`, `REQUEST_THRESHOLD` | `idle_elb_alert.py` | idle-detection window and sensitivity |
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+None of this code has been executed against a real AWS account as part of
+producing this reference - review the boto3 calls against the current API
+before relying on them, especially the RDS stop/start calls, which have
+engine-specific quirks (not every RDS engine supports being stopped).

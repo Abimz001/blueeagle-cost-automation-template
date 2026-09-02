@@ -1,0 +1,5 @@
+boto3>=1.34.0
+
+# Not required at runtime in Lambda (boto3 is provided by the Lambda
+# execution environment) - this is only for running things locally,
+# writing tests, or letting an IDE resolve imports correctly.
