@@ -1,4 +1,4 @@
-# blueeagle-cost-automation
+# blueeagle-cost-automation-templates
 
 Reference material for the *Cost Discovery, Optimization & Event-Driven
 Auto-Remediation* sprint. This is a starting point that proves each
@@ -8,12 +8,10 @@ threshold is a placeholder to review and adjust, not a production setting.
 ## Getting this into GitLab
 
 This repo is initialized locally (`git log` shows the commit history) but
-has not been pushed anywhere - push it to the `wandaprep` GitLab group:
-
-```bash
-git remote add origin git@gitlab.com:wandaprep/blueeagle-cost-automation.git
-git push -u origin main
-```
+has not been pushed anywhere - it's hosted at
+`https://gitlab.com/wandaprep/blueeagle-cost-automation-templates.git` -
+clone it from there. When you submit your own completed work, push it to
+your own GitLab account, not back into the wandaprep group.
 
 ## Provisioning a practice environment
 
