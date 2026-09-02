@@ -15,6 +15,18 @@ git remote add origin git@gitlab.com:wandaprep/blueeagle-cost-automation.git
 git push -u origin main
 ```
 
+## Provisioning a practice environment
+
+`terraform/` contains a complete Terraform configuration that provisions
+the baseline environment this brief assumes already exists - dev, uat,
+and prod, each with their own small VPC and an always-on placeholder
+instance, plus a realistic spread of seeded waste (unattached volumes, an
+unused AMI, unused Elastic IPs, an unattached ENI, a stale pending VPC
+peering connection, and log groups with no retention set) for Phase 1's
+audit to find. It does not provision anything the brief asks you to build
+yourself. See `terraform/README.md` for how to stand it up and tear it
+down, and exactly which tag every resource carries.
+
 ## Structure
 
 ```
@@ -27,6 +39,7 @@ scripts/    The Phase 1 read-only inventory collector (run manually or via cron/
 
 | Brief step | File(s) |
 |---|---|
+| Baseline environment (before Phase 1) | `terraform/` — see `terraform/README.md` |
 | Phase 1 - inventory collection script | `scripts/collect_cost_inventory.py`, `policies/cost-inventory-collector-policy.json` |
 | Phase 4 - `blueeagle-cost-cleanup-snapshots` | `lambda/cleanup_snapshots.py`, `policies/cleanup-snapshots-policy.json` |
 | Phase 4 - `blueeagle-cost-cleanup-amis` | `lambda/cleanup_amis.py`, `policies/cleanup-amis-policy.json` |

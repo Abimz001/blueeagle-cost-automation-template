@@ -1,0 +1,10 @@
+# Copy this file to terraform.tfvars and adjust before running `terraform apply`.
+
+aws_region  = "eu-west-2"
+project_tag = "blueeagle-core-app"
+owner_tag   = "your-name-or-team"
+
+# Leave both of these false until you specifically want to test the NAT
+# Gateway or Transit Gateway cleanup functions - see the README for why.
+create_demo_nat_gateway     = false
+create_demo_transit_gateway = false
