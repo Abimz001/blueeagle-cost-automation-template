@@ -1,17 +1,22 @@
-# blueeagle-cost-automation-templates
+# BlueEagle Cost Optimisation Automation
+
+You're an engineer on **BlueEagle**, the digital platform team at the **Northmere Department for Citizen Services** (a fictional government used for training). This repository is one of its hands-on projects, from [WandaPrep Academy](https://wandaprepacademy.com/).
+
+**Start here:** the brief, the steps, the automatic checks and where you submit your evidence are in [Project Studio](https://wandaprepacademy.com/hands-on-labs/projects/blueeagle-cost-automation-templates/). This README describes what's in the repository and how to work with it; the steps live in Project Studio only, so there's one copy to follow.
+
+- **Your branch:** `feature/WANP-13SS-<gitlab-username>`, where SS is your seat number. Project Studio shows your exact branch name.
+- **Your merge request:** from your branch to `main`. Leave it open for review: `main` stays as the shipped starting point.
 
 Reference material for the *Cost Discovery, Optimization & Event-Driven
 Auto-Remediation* sprint. This is a starting point that proves each
 mechanism out, not a finished deliverable. Every ARN, region, and
 threshold is a placeholder to review and adjust, not a production setting.
 
-## Getting this into GitLab
+## Getting the code
 
-This repo is initialized locally (`git log` shows the commit history) but
-has not been pushed anywhere - it's hosted at
-`https://gitlab.com/wandaprep/blueeagle-cost-automation-templates.git` -
-clone it from there. When you submit your own completed work, push it to
-your own GitLab account, not back into the wandaprep group.
+Clone `git@gitlab.com:wandaprep/blueeagle-cost-automation-templates.git`,
+create your branch (see above) and push your work to it. Open a merge
+request to `main` and leave it open for review.
 
 ## Provisioning a practice environment
 
