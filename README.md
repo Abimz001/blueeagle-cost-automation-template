@@ -12,6 +12,10 @@ Auto-Remediation* sprint. This is a starting point that proves each
 mechanism out, not a finished deliverable. Every ARN, region, and
 threshold is a placeholder to review and adjust, not a production setting.
 
+## Architecture
+
+![Architecture Diagram](blueeagle-cost-automation-templates.png)
+
 ## Getting the code
 
 Clone `git@gitlab.com:wandaprep/blueeagle-cost-automation-templates.git`,
